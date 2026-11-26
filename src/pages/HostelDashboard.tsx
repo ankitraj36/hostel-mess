@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Calendar, ChevronRight, Clock, Leaf, Drumstick } from 'lucide-react';
 import { HostelType } from '../data/menuTypes';
-import { getHostelInfo, getTodayMenu } from '../data';
+import { getHostelInfo, getTodayMenu, getCurrentWeekNumber } from '../data';
 import { useCurrentDate } from '../hooks/useCurrentDate';
 import { useNextMeal } from '../hooks/useNextMeal';
 import { MealCard } from '../components/MealCard';
@@ -20,9 +20,32 @@ export const HostelDashboard: React.FC<HostelDashboardProps> = ({ hostelType }) 
   const { greeting, formattedDate, date } = useCurrentDate();
   const isBoys = hostelType === 'boys';
 
-  // For Ladies Hostel, Week 2 is the active running schedule by default
-  const defaultWeek = isBoys ? 1 : 2;
-  const [selectedWeek, setSelectedWeek] = useState<number>(defaultWeek);
+  // Automatically determined active week in Asia/Kolkata (Boys = 1, Girls = 1..4)
+  const activeWeek = getCurrentWeekNumber(date, hostelType);
+
+  // Track temporary user preview overrides tied to the current hostel and live active week;
+  // automatically resets to the real active week upon hostel switch or Monday rollover.
+  const [weekOverride, setWeekOverride] = useState<{
+    hostel: HostelType;
+    baseWeek: number;
+    week: number;
+  } | null>(null);
+
+  const selectedWeek =
+    weekOverride &&
+    weekOverride.hostel === hostelType &&
+    weekOverride.baseWeek === activeWeek
+      ? weekOverride.week
+      : activeWeek;
+
+  const handleSelectWeek = (week: number) => {
+    if (week === activeWeek) {
+      setWeekOverride(null);
+    } else {
+      setWeekOverride({ hostel: hostelType, baseWeek: activeWeek, week });
+    }
+  };
+
   const [filter, setFilter] = useState<MealFilter>('all');
 
   // Today's menu for the selected week
@@ -54,7 +77,7 @@ export const HostelDashboard: React.FC<HostelDashboardProps> = ({ hostelType }) 
               {!isBoys && (
                 <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold bg-[#FDF2F8] text-[#DB2777] border border-[#FCE7F3] shadow-2xs">
                   <span className="w-1.5 h-1.5 rounded-full bg-[#DB2777] animate-pulse shrink-0" />
-                  <span>Week 2 — Active Menu</span>
+                  <span>Week {activeWeek} — Active Menu</span>
                 </span>
               )}
               <span className="text-[11px] text-gray-500 font-medium hidden xs:inline">
@@ -127,10 +150,10 @@ export const HostelDashboard: React.FC<HostelDashboardProps> = ({ hostelType }) 
       {!isBoys && (
         <WeekSelector
           selectedWeek={selectedWeek}
-          onSelectWeek={setSelectedWeek}
+          onSelectWeek={handleSelectWeek}
           hostelType={hostelType}
           totalWeeks={hostel.totalWeeks}
-          activeWeek={2}
+          activeWeek={activeWeek}
         />
       )}
 

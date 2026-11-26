@@ -2,6 +2,7 @@ import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { UtensilsCrossed } from 'lucide-react';
 import { HostelType } from '../data/menuTypes';
+import { useCurrentDate } from '../hooks/useCurrentDate';
 
 interface HeaderProps {
   hostelType?: HostelType;
@@ -10,6 +11,7 @@ interface HeaderProps {
 export const Header: React.FC<HeaderProps> = ({ hostelType }) => {
   const location = useLocation();
   const pathname = location.pathname;
+  const { activeGirlsWeek } = useCurrentDate();
 
   const isBoys = hostelType === 'boys';
   const isGirls = hostelType === 'girls';
@@ -61,7 +63,7 @@ export const Header: React.FC<HeaderProps> = ({ hostelType }) => {
                   </span>
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#FDF2F8] text-[#DB2777] border border-[#FCE7F3] shadow-2xs">
                     <span className="w-1.5 h-1.5 rounded-full bg-[#DB2777] animate-pulse shrink-0" />
-                    <span>Week 2 — Active Menu</span>
+                    <span>Week {activeGirlsWeek} — Active Menu</span>
                   </span>
                 </>
               )}

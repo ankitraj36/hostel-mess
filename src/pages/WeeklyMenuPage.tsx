@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Calendar, ChevronLeft, Sparkles, Leaf, Drumstick } from 'lucide-react';
 import { HostelType } from '../data/menuTypes';
-import { getHostelInfo, getDayMenu } from '../data';
+import { getHostelInfo, getDayMenu, getCurrentWeekNumber } from '../data';
 import { useCurrentDate } from '../hooks/useCurrentDate';
 import { WeekSelector } from '../components/WeekSelector';
 import { WeeklyDaySelector } from '../components/WeeklyDaySelector';
@@ -17,18 +17,59 @@ type MealFilter = 'all' | 'veg' | 'non-veg';
 
 export const WeeklyMenuPage: React.FC<WeeklyMenuPageProps> = ({ hostelType }) => {
   const hostel = getHostelInfo(hostelType);
-  const { dayName: currentDayName } = useCurrentDate();
+  const { dayName: currentDayName, date } = useCurrentDate();
   const isBoys = hostelType === 'boys';
 
-  // State for active week (Ladies has Week 2 as active running default)
-  const defaultWeek = isBoys ? 1 : 2;
-  const [selectedWeek, setSelectedWeek] = useState<number>(defaultWeek);
+  // Automatically determined active week in Asia/Kolkata (Boys = 1, Girls = 1..4)
+  const activeWeek = getCurrentWeekNumber(date, hostelType);
 
-  // State for selected day (defaults to today's day of week)
-  const [selectedDay, setSelectedDay] = useState<string>(currentDayName);
+  // Override-aware week & day selection: preserves manual browsing while ensuring
+  // switching between Boys/Girls routes or rolling into a new day/week updates cleanly.
+  const [weekOverride, setWeekOverride] = useState<{
+    hostel: HostelType;
+    baseWeek: number;
+    week: number;
+  } | null>(null);
+
+  const selectedWeek =
+    weekOverride &&
+    weekOverride.hostel === hostelType &&
+    weekOverride.baseWeek === activeWeek
+      ? weekOverride.week
+      : activeWeek;
+
+  const handleSelectWeek = (week: number) => {
+    if (week === activeWeek) {
+      setWeekOverride(null);
+    } else {
+      setWeekOverride({ hostel: hostelType, baseWeek: activeWeek, week });
+    }
+  };
+
+  const [dayOverride, setDayOverride] = useState<{
+    hostel: HostelType;
+    baseDay: string;
+    day: string;
+  } | null>(null);
+
+  const selectedDay =
+    dayOverride &&
+    dayOverride.hostel === hostelType &&
+    dayOverride.baseDay === currentDayName
+      ? dayOverride.day
+      : currentDayName;
+
+  const handleSelectDay = (day: string) => {
+    if (day === currentDayName) {
+      setDayOverride(null);
+    } else {
+      setDayOverride({ hostel: hostelType, baseDay: currentDayName, day });
+    }
+  };
+
   const [filter, setFilter] = useState<MealFilter>('all');
 
-  const selectedDayMenu = getDayMenu(hostelType, selectedDay, selectedWeek);
+  const selectedDayMenu = getDayMenu(hostelType, selectedDay, selectedWeek, date);
 
   // Filter meals if student selects Veg or Non-Veg focus
   const filteredMeals = selectedDayMenu?.meals.filter((m) => {
@@ -66,7 +107,7 @@ export const WeeklyMenuPage: React.FC<WeeklyMenuPageProps> = ({ hostelType }) =>
             {!isBoys && (
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold bg-[#FDF2F8] text-[#DB2777] border border-[#FCE7F3] shadow-2xs">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#DB2777] animate-pulse shrink-0" />
-                <span>Week 2 — Active Menu</span>
+                <span>Week {activeWeek} — Active Menu</span>
               </span>
             )}
           </div>
@@ -80,17 +121,17 @@ export const WeeklyMenuPage: React.FC<WeeklyMenuPageProps> = ({ hostelType }) =>
       {!isBoys && (
         <WeekSelector
           selectedWeek={selectedWeek}
-          onSelectWeek={setSelectedWeek}
+          onSelectWeek={handleSelectWeek}
           hostelType={hostelType}
           totalWeeks={hostel.totalWeeks}
-          activeWeek={2}
+          activeWeek={activeWeek}
         />
       )}
 
       {/* 7-Day Responsive Selector: Horizontal scroll on mobile (< md), 7-column grid on desktop (>= md) */}
       <WeeklyDaySelector
         selectedDay={selectedDay}
-        onSelectDay={setSelectedDay}
+        onSelectDay={handleSelectDay}
         hostelType={hostelType}
         currentDayName={currentDayName}
       />

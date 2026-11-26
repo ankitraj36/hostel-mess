@@ -1,4 +1,5 @@
 import { Meal, MealType, DailyMenu, WeekMenu, HostelInfo } from './menuTypes';
+import { calculateCycleWeekNumber } from '../utils/weekSchedule';
 import boysRawJson from './raw/iter_boys_hostel_winter_menu_2026.json';
 import ladiesRawJson from './raw/iter_ladies_hostel_winter_menu_2026.json';
 
@@ -178,27 +179,31 @@ function parseDayMeals(
 // -------------------------------------------------------------
 // BOYS HOSTEL (1 Week Menu - Repeats Weekly)
 // -------------------------------------------------------------
-const boysWeeksData: WeekMenu[] = boysRawJson.weeks.map((w: any) => ({
-  weekNumber: 1,
-  weekLabel: 'Weekly Schedule',
-  days: w.days.map((d: any) => {
-    const dayName = d.day as DailyMenu['day'];
-    const meta = DAY_MAP[dayName] || { short: 'Mon', index: 1 };
-    return {
-      day: dayName,
-      dayShort: meta.short,
-      dayIndex: meta.index,
-      isSpecialDay: dayName === 'Sunday' || dayName === 'Wednesday',
-      specialTheme:
-        dayName === 'Wednesday'
-          ? 'Special Biryani Night'
-          : dayName === 'Sunday'
-          ? 'Sunday Special'
-          : undefined,
-      meals: parseDayMeals('boys', 1, d),
-    };
-  }),
-}));
+const boysRawWeeks = Array.isArray(boysRawJson?.weeks) ? boysRawJson.weeks : [];
+const boysWeeksData: WeekMenu[] = boysRawWeeks.map((w: any) => {
+  const rawDays = Array.isArray(w?.days) ? w.days : [];
+  return {
+    weekNumber: 1,
+    weekLabel: 'Weekly Schedule',
+    days: rawDays.map((d: any) => {
+      const dayName = (typeof d?.day === 'string' ? d.day : 'Monday') as DailyMenu['day'];
+      const meta = DAY_MAP[dayName] || { short: 'Mon', index: 1 };
+      return {
+        day: dayName,
+        dayShort: meta.short,
+        dayIndex: meta.index,
+        isSpecialDay: dayName === 'Sunday' || dayName === 'Wednesday',
+        specialTheme:
+          dayName === 'Wednesday'
+            ? 'Special Biryani Night'
+            : dayName === 'Sunday'
+            ? 'Sunday Special'
+            : undefined,
+        meals: parseDayMeals('boys', 1, d || {}),
+      };
+    }),
+  };
+});
 
 export const boysHostelInfo: HostelInfo = {
   id: 'boys',
@@ -227,29 +232,34 @@ export const boysHostelInfo: HostelInfo = {
 };
 
 // -------------------------------------------------------------
-// LADIES HOSTEL (4 Weeks Menu in a Month)
+// LADIES HOSTEL (4 Weeks Menu in a Continuous Monday-Sunday Cycle)
 // -------------------------------------------------------------
-const ladiesWeeksData: WeekMenu[] = ladiesRawJson.weeks.map((w: any) => ({
-  weekNumber: w.week,
-  weekLabel: `Week ${w.week}`,
-  days: w.days.map((d: any) => {
-    const dayName = d.day as DailyMenu['day'];
-    const meta = DAY_MAP[dayName] || { short: 'Mon', index: 1 };
-    return {
-      day: dayName,
-      dayShort: meta.short,
-      dayIndex: meta.index,
-      isSpecialDay: dayName === 'Sunday' || dayName === 'Wednesday',
-      specialTheme:
-        dayName === 'Wednesday'
-          ? 'Biryani & Special Dinner'
-          : dayName === 'Sunday'
-          ? 'Sunday Feast'
-          : undefined,
-      meals: parseDayMeals('girls', w.week, d),
-    };
-  }),
-}));
+const ladiesRawWeeks = Array.isArray(ladiesRawJson?.weeks) ? ladiesRawJson.weeks : [];
+const ladiesWeeksData: WeekMenu[] = ladiesRawWeeks.map((w: any, idx: number) => {
+  const weekNum = typeof w?.week === 'number' && Number.isFinite(w.week) ? w.week : idx + 1;
+  const rawDays = Array.isArray(w?.days) ? w.days : [];
+  return {
+    weekNumber: weekNum,
+    weekLabel: `Week ${weekNum}`,
+    days: rawDays.map((d: any) => {
+      const dayName = (typeof d?.day === 'string' ? d.day : 'Monday') as DailyMenu['day'];
+      const meta = DAY_MAP[dayName] || { short: 'Mon', index: 1 };
+      return {
+        day: dayName,
+        dayShort: meta.short,
+        dayIndex: meta.index,
+        isSpecialDay: dayName === 'Sunday' || dayName === 'Wednesday',
+        specialTheme:
+          dayName === 'Wednesday'
+            ? 'Biryani & Special Dinner'
+            : dayName === 'Sunday'
+            ? 'Sunday Feast'
+            : undefined,
+        meals: parseDayMeals('girls', weekNum, d || {}),
+      };
+    }),
+  };
+});
 
 export const girlsHostelInfo: HostelInfo = {
   id: 'girls',
@@ -262,12 +272,19 @@ export const girlsHostelInfo: HostelInfo = {
   accentBg: '#FDF2F8',
   diningHall: 'ITER Ladies Hostel Central Dining Hall',
   capacity: '1200+ Residents',
-  timingNotice: 'Hot meals served on schedule. 4 rotating weekly menus refreshed every month.',
+  timingNotice: 'Hot meals served on schedule. 4 rotating weekly menus transitioning automatically every Monday.',
   institution: "Siksha 'O' Anusandhan (Deemed to be University), Bhubaneswar, Odisha",
   campus: 'ITER Campus-1',
   rotationType: 'monthly_4_weeks',
-  totalWeeks: 4,
+  totalWeeks: ladiesWeeksData.length || 4,
   weeks: ladiesWeeksData,
-  weeklyMenu: ladiesWeeksData[1]?.days || ladiesWeeksData[0]?.days || [],
+  get weeklyMenu(): DailyMenu[] {
+    const activeWeek = calculateCycleWeekNumber(new Date(), ladiesWeeksData.length || 4);
+    return (
+      ladiesWeeksData.find((w) => w.weekNumber === activeWeek)?.days ||
+      ladiesWeeksData[0]?.days ||
+      []
+    );
+  },
 };
 
